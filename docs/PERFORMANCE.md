@@ -3,7 +3,7 @@
 This document separates **measured** numbers from **design expectations**. Only numbers
 under "Measured" were actually observed; nothing else is a benchmark claim.
 
-## Measured (release 1.0.0 build, 2026-12-18)
+## Measured (release 1.0.0 build, 2026-12-18; updated 2026-12-19)
 
 | Metric | Value | How measured |
 |---|---|---|
@@ -11,7 +11,9 @@ under "Measured" were actually observed; nothing else is a benchmark claim.
 | Release APK native libraries | none from Opencorder; only `libandroidx.graphics.path.so` (4 ABIs) | `unzip -l`, `aapt2 dump badging` |
 | Debug APK | 8–10 MB larger than release (unminified Compose tooling included) | build outputs |
 | Release build time (cold, cached dependencies) | ~3 min 16 s incl. Lint on this machine | Gradle output |
-| JVM unit tests | 26 tests in < 0.5 s | Gradle XML reports |
+| JVM unit tests | 32 tests (12 config, 14 core logic, 6 PTS normaliser) | Gradle XML reports |
+| Instrumented tests | 3 tests, 3 passed on Android 15 (API 35) x86_64 emulator | `connectedDebugAndroidTest` XML report |
+| Emulator recording smoke test | ~11 s record/pause/resume/stop with signed release APK produced a 116,917-byte H.264 720×1600 MP4, PTS 0–10.80 s, container 12.24 s (software encoder, static screen, no audio) | `ffprobe` on pulled file; see `TESTING.md` |
 | DEX/method visibility | R8 full mode off; shrinking enabled | `app/build.gradle` |
 
 APK size is dominated by Compose runtime/UI/Material 3 and the Material Icons Extended

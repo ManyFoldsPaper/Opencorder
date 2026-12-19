@@ -8,7 +8,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 _Nothing yet._
 
-## [1.0.0] — 2026-12-18
+## [1.0.0] — 2026-12-19
 
 First public release.
 
@@ -36,3 +36,9 @@ First public release.
 - Automated JVM unit tests, instrumented test sources, lint gate, GitHub Actions workflow.
 - Documentation set (research, architecture, testing, compatibility, security, privacy,
   build and development guides) and this changelog.
+
+### Fixed
+
+- Video presentation timestamps are rebased to a zero-based recording timeline and exclude
+  paused intervals, so MP4 duration no longer includes device uptime and stays aligned
+  with audio timestamps (found and fixed during the Android 15 emulator smoke test).

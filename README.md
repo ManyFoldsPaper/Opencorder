@@ -58,12 +58,18 @@ limitations.
 
 ## Screenshots
 
-Screenshots are captured from a real emulator run of the release build. If
-`docs/screenshots/` is empty in the source archive, the release notes explain why.
+Screenshots below were captured with `adb exec-out screencap` from the signed 1.0.0 release
+APK running on the Android 15 (API 35) x86_64 emulator used for the smoke tests, in the
+default light theme ("No audio" was selected for the automated run; the emulator was
+started with `-no-audio`).
 
 | Home | Library | Settings |
 |---|---|---|
-| _see docs/screenshots/home.png_ | _docs/screenshots/library.png_ | _docs/screenshots/settings.png_ |
+| ![Home screen](docs/screenshots/home.png) | ![Recordings library](docs/screenshots/library.png) | ![Settings](docs/screenshots/settings.png) |
+
+The library screenshot shows an actual recording produced on the emulator (software
+H.264 encoder, 720×1600, no audio). Storage settings:
+![Storage settings](docs/screenshots/settings-storage.png)
 
 ## Install
 
@@ -153,15 +159,19 @@ Requirements: JDK 17, Android SDK platform 35 and build-tools 35.0.0. See
 
 ## Testing
 
-- 26 JVM unit tests cover size calculation, capability/encoder selection heuristics,
+- 32 JVM unit tests cover size calculation, capability/encoder selection heuristics,
   preset resolution, clamping, storage estimates, naming/sanitising, state/elapsed-time
-  logic.
-- Instrumented tests compile (`assembleAndroidTest`) and cover settings persistence,
-  manifest permissions and state handling.
-- A scripted emulator smoke test and a manual device checklist cover the MediaProjection
-  pipeline, audio, storage destinations, Quick Settings tile and lifecycle events. See
-  [TESTING.md](TESTING.md) and [docs/DEVICE_TEST_CHECKLIST.md](docs/DEVICE_TEST_CHECKLIST.md)
-  for exactly what was and was not executed for this release.
+  logic and video timestamp normalisation.
+- 3 instrumented tests were executed and passed on an Android 15 (API 35) emulator
+  (`connectedDebugAndroidTest`, which installs the debug app and test APK), covering
+  settings persistence, manifest permissions and recording-state transitions.
+- An `adb`-driven smoke test on the same emulator recorded, paused/resumed and stopped real
+  screen recordings with the signed release APK and inspected the MP4s with `ffprobe`;
+  audio, SD-card, hardware-encoder, Quick Settings tile, root and physical-device checks
+  were **not** exercised. See [TESTING.md](TESTING.md),
+  [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) and
+  [docs/DEVICE_TEST_CHECKLIST.md](docs/DEVICE_TEST_CHECKLIST.md) for exactly what was
+  and was not executed for this release.
 
 ## Documentation
 

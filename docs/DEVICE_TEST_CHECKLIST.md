@@ -10,6 +10,13 @@ Record the result honestly in the release notes / `DEVELOPMENT_LOG.md`:
 - Build tested (`1.0.0` release APK or a specific commit's debug APK)
 - For each item: Pass / Fail / Not tested, with logs for failures
 
+> **1.0.0 status:** the full checklist was **not** completed on physical hardware. On the
+> Android 15 (API 35) x86_64 emulator (`-no-audio`, software H.264 encoder) only these
+> items were exercised and passed: release APK install/launch, Home/Library/Settings
+> rendering and navigation, "No audio" record → pause → resume → stop, app-library
+> publish/index/library display, and permission hygiene (`INTERNET` absent). Everything
+> else below is untested — see `TESTING.md` and `DEVELOPMENT_LOG.md` for exact results.
+
 ## A. Fresh install and UI
 
 - [ ] Release APK installs cleanly and launches without crash on Android 8 / 10 / 12 / 14 / 15.

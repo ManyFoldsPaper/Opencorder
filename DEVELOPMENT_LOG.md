@@ -112,3 +112,57 @@ Recorded here so future maintainers do not mistake unit tests or docs for device
 5. Quick Settings tile behaviour on OEM skins.
 6. Root helper module install/boot/removal on a rooted Android 8–9 device (experimental).
 7. CPU/memory/battery benchmarks on low-end devices.
+
+## 2026-12-19 — Emulator verification run (API 35) and timestamp fix
+
+A previous emulator attempt was interrupted by a host crash; the AVD `opencorder35` was
+relaunched (`-no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 3072
+-cores 4`, Android 15 / API 35, x86_64, 1080×2400) and booted in 54–81 s. No physical
+device was available.
+
+- Installed the signed release APK (`adb install -r`) and drove the UI with
+  `uiautomator dump` + `adb shell input tap`; captured real screenshots into
+  `docs/screenshots/` (`home.png`, `library.png`, `settings.png`, `settings-storage.png`).
+- **Instrumented tests on emulator:** `./gradlew :app:connectedDebugAndroidTest` →
+  "Starting 3 tests on opencorder35(AVD) - 15 / Finished 3 tests",
+  `tests=3 failures=0 errors=0 skipped=0` (`AppInstrumentedTest`). This installs the debug
+  app + test APK; the release APK was reinstalled afterwards.
+- **Recording smoke test 1 (pre-fix, release APK):** Start → notification-permission
+  prompt (ALLOW) → MediaProjection "Entire screen" → START. Foreground notification
+  (`Recording screen`, `720×1600 · 30 fps · No audio`) appeared; in-app pause showed
+  "Paused", resume continued; Stop published
+  `Opencorder_20261219_135711.mp4` (183,008 bytes) to the app library and Library UI.
+  `ffprobe` showed 46 video frames spanning 0–29.95 s with container duration 30.227 s
+  (MediaMuxer/MP4 rebased the single track), **but the library index recorded
+  `durationMs` = 180,741 ms (3:00)** — the raw MediaCodec timestamps (absolute monotonic
+  clock) had been passed straight to the muxer and used for the duration. The Library
+  screen therefore displayed `03:00 · 720×1600 · 179 KB` for a 30 s clip. A second ~9.6 s
+  recording was indexed as 387,156 ms. **Root cause:** MediaCodec surface input stamps
+  frames with the device's monotonic clock; `RecordingEngine` shifted only paused
+  intervals, never rebased to the first frame, and did not exclude paused time from its
+  duration, while the audio track starts at zero (so video and audio timestamps were on
+  different origins).
+  - **Fix:** added pure-logic `PtsNormalizer` and 6 unit tests; `RecordingEngine` now maps
+    every video PTS to `(raw - firstRaw)` minus accumulated paused time, leaving frames
+    in flight at resume unshifted. Library duration is computed from mapped timestamps.
+- **Rebuild + tests:** `./gradlew :app:testDebugUnitTest :app:assembleRelease` — BUILD
+  SUCCESSFUL; **32 tests, 32 passed, 0 failed** (12 `VideoConfigCalculatorTest`,
+  14 `CoreLogicTest`, 6 `PtsNormalizerTest`); release APK **1,205,857 bytes** (unchanged
+  size, new content/checksum).
+- **Recording smoke test 2 (post-fix, release APK reinstalled after `pm clear`):**
+  ~10–11 s recording (notification permission granted again after clear, then "Entire
+  screen" → START → timer showed `Recording 00:10` → Stop). Library entry
+  `Opencorder_20261219_141045.mp4`: 11,586 ms, 116,917 bytes. `ffprobe`: H.264 720×1600,
+  24 frames, first video PTS `0.000000`, last PTS `10.795856`, container duration
+  `12.236 s` (~1.4 s stop lag on the software emulator). Video timestamp inflation is
+  fixed. No audio track ("No audio").
+- **UI check:** another short (~8 s) recording via the UI; Library screen showed
+  "1 recording · 110 KB", duration `00:08`, `720×1600`, thumbnail from the real MP4,
+  date and "No audio". Home showed "Saved: …mp4" and latest-recording card after Stop.
+- **Still not exercised:** audio (emulator `-no-audio`), hardware encoder, Shared
+  Movies/MediaStore output, SAF SD-card output and removal, low-space auto-stop, Quick
+  Settings tile, notification action buttons (in-app buttons used), consent cancel,
+  rotation mid-recording, Library play/share/rename/delete actions, root mode,
+  Android 8–9 paths. The "What remains unverified" list above still applies to physical
+  hardware; the emulator run only adds evidence for API 35, software H.264, no-audio,
+  app-library recording with pause/resume and stop.

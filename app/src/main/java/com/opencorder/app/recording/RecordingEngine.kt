@@ -85,10 +85,9 @@ class RecordingEngine(
     @Volatile
     private var audioActive = false
 
-    private val ptsLock = Any()
-    private var totalPausedUs = 0L
-    private var shiftUs = 0L
-    private var shiftBoundaryUs = Long.MAX_VALUE
+    // Video frames arrive stamped with the raw monotonic clock; audio starts at zero.
+    // PtsNormalizer rebases video to zero and removes paused time so both tracks agree.
+    private val pts = PtsNormalizer()
 
     private var videoCodec: MediaCodec? = null
     private var inputSurface: Surface? = null
@@ -271,7 +270,7 @@ class RecordingEngine(
                         if (buf != null && info.size > 0) {
                             val isConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
                             if (!isConfig && info.presentationTimeUs >= 0 && trackIndex >= 0) {
-                                val adjusted = applyPauseShift(info.presentationTimeUs)
+                                val adjusted = pts.mapVideo(info.presentationTimeUs)
                                 mc?.write(TRACK_VIDEO, buf, info.offset, info.size, adjusted, info.flags)
                                 framesWritten++
                                 bytesEncoded += info.size
@@ -289,10 +288,6 @@ class RecordingEngine(
         } finally {
             videoDone = true
         }
-    }
-
-    private fun applyPauseShift(ptsUs: Long): Long = synchronized(ptsLock) {
-        if (ptsUs >= shiftBoundaryUs) maxOf(0L, ptsUs - shiftUs) else ptsUs
     }
 
     // ---------------------------------------------------------------------------------
@@ -417,14 +412,9 @@ class RecordingEngine(
     fun resume() {
         if (!running || !paused || stopRequested) return
         val now = System.nanoTime()
-        val resumeUs = now / 1000
-        synchronized(ptsLock) {
-            totalPausedUs += (now - pauseStartNs) / 1000
-            shiftUs = totalPausedUs
-            // Frames captured after resuming have timestamps at/after resumeUs; frames
-            // still in flight from before the pause have older timestamps.
-            shiftBoundaryUs = resumeUs - 10_000
-        }
+        // Frames captured after resuming carry a raw timestamp at/after resumeUs; frames
+        // still in flight from before the pause are older and must not be shifted.
+        pts.onResumed(pausedDurationUs = (now - pauseStartNs) / 1000, rawResumeUs = now / 1000)
         paused = false
         try { virtualDisplay?.setSurface(inputSurface) } catch (_: Throwable) {}
     }
